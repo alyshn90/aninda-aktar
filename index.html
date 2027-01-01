@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>AnındaAktar — Orijinal Kalite Dosya Transferi</title>
+  <meta name="description" content="QR kod ile eşleşen, sıkıştırmasız ve her cihazda çalışan dosya transfer uygulaması.">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .qr-box canvas, .qr-box img {
+      margin: 0 auto;
+      display: block;
+      max-width: 100%;
+      height: auto;
+      border-radius: 0.75rem;
+    }
+    .drop-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+      transform: scale(1.01);
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .pulse-soft {
+      animation: pulse-soft 1.6s ease-in-out infinite;
+    }
+    @keyframes slide-up {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slide-up 0.22s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Üst Başlık -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight truncate">AnındaAktar</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block leading-tight">Sıkıştırmasız • Her Cihaz • QR Eşleşme</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Bağlantı Durumu Rozeti -->
+        <div id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="statusText" class="truncate max-w-[110px] sm:max-w-none">Hazırlanıyor</span>
+        </div>
+
+        <!-- PWA Yükleme Düğmesi -->
+        <button id="installBtn" type="button" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Yükle</span>
+        </button>
+
+        <!-- Ağ / TURN Ayarları -->
+        <button id="settingsBtn" type="button" title="Ağ ve TURN Ayarları" class="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Ana İçerik -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+
+      <!-- Sol Panel: QR Eşleşme & Oda Yönetimi -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Sekmeler -->
+        <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50/70 p-1.5 gap-1.5">
+          <button id="tabHost" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition bg-white text-blue-700 shadow-sm">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>Oda Aç</span>
+          </button>
+          <button id="tabJoin" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition text-slate-600 hover:text-slate-900">
+            <i data-lucide="scan-line" class="w-4 h-4"></i>
+            <span>Bağlan</span>
+          </button>
+        </div>
+
+        <!-- Oda Aç Görünümü -->
+        <div id="hostPanel" class="p-5 sm:p-6 flex flex-col items-center text-center">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider mb-1">Eşleşme Kodu</p>
+          <div class="flex items-center gap-2 mb-4">
+            <span id="roomCodeDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-widest text-slate-900 tabular-nums select-all">------</span>
+            <button id="refreshRoomBtn" type="button" title="Yeni Oda Kodu Oluştur" class="p-2 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="w-full max-w-[240px] sm:max-w-[260px] aspect-square bg-white p-3 rounded-2xl border-2 border-slate-100 shadow-inner flex items-center justify-center mb-4">
+            <div id="qrcode" class="qr-box w-full h-full flex items-center justify-center"></div>
+          </div>
+
+          <p class="text-sm text-slate-600 mb-4 max-w-xs leading-relaxed">
+            Diğer cihazın kamerasıyla QR kodu okutun veya 6 haneli kodu girin. Aynı Wi-Fi şart değildir.
+          </p>
+
+          <div class="w-full flex flex-col sm:flex-row gap-2">
+            <button id="copyLinkBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>Linki Kopyala</span>
+            </button>
+            <button id="copyCodeBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold transition">
+              <i data-lucide="hash" class="w-4 h-4"></i>
+              <span>Kodu Kopyala</span>
+            </button>
+          </div>
+
+          <div id="turnTipBanner" class="hidden mt-4 w-full text-left p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+            <div class="flex items-start gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+              <div>
+                <span class="font-semibold">Kısıtlı ağ mı?</span> Bağlantı kurulamazsa sağ üstteki <strong>Ayarlar</strong> bölümünden TURN (TCP 443) sunucusu ekleyebilirsin.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Odaya Katıl Görünümü -->
+        <div id="joinPanel" class="hidden p-5 sm:p-6">
+          <form id="joinForm" class="space-y-3">
+            <label for="joinCodeInput" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider">6 Haneli Oda Kodu</label>
+            <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Örn: 482915" class="w-full text-center text-2xl font-bold tracking-[0.25em] px-4 py-3.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50 tabular-nums">
+            <button id="joinSubmitBtn" type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition">
+              <i data-lucide="plug-zap" class="w-4 h-4"></i>
+              <span>Cihaza Bağlan</span>
+            </button>
+          </form>
+
+          <div class="relative my-5">
+            <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+            <div class="relative flex justify-center text-xs"><span class="bg-white px-2 text-slate-400">veya</span></div>
+          </div>
+
+          <button id="toggleScannerBtn" type="button" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold transition">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span id="toggleScannerText">Kamerayla QR Tara</span>
+          </button>
+
+          <div id="qrReaderWrap" class="hidden mt-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+            <div id="qrReader" class="w-full"></div>
+          </div>
+
+          <p class="mt-4 text-xs text-slate-500 text-center leading-relaxed">
+            İpucu: Telefonun normal kamera uygulaması ile QR kodu okutursan bu sayfayı açıp otomatik eşleşir.
+          </p>
+        </div>
+
+        <!-- Bağlı Cihaz Bilgisi -->
+        <div id="connectedBar" class="hidden border-t border-emerald-200 bg-emerald-50 px-5 py-3.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-emerald-900 truncate">Eşleşme Başarılı</p>
+              <p id="connectionTypeText" class="text-xs text-emerald-700 truncate">Doğrudan şifreli P2P kanal aktif</p>
+            </div>
+          </div>
+          <button id="disconnectBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition shrink-0">
+            Ayır
+          </button>
+        </div>
+      </section>
+
+      <!-- Sağ Panel: Dosya Gönder & Al -->
+      <section class="lg:col-span-7 flex flex-col gap-5">
+
+        <!-- Dosya Yükleme Alanı -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="send" class="w-5 h-5 text-blue-600"></i>
+              <span>Dosya Gönder</span>
+            </h2>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <i data-lucide="sparkles" class="w-3 h-3"></i>
+              %100 Orijinal Kalite
+            </span>
+          </div>
+
+          <input id="fileInput" type="file" multiple class="hidden">
+          <div id="dropZone" role="button" tabindex="0" class="cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 hover:bg-blue-50/40 transition p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-2">
+            <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-1">
+              <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm sm:text-base font-semibold text-slate-800">Fotoğraf, video veya herhangi bir dosya seç</p>
+            <p class="text-xs text-slate-500 max-w-sm">
+              Sıkıştırma yapılmaz. PDF, PPTX, ZIP, 4K video, RAW fotoğraf ve tüm uzantılar desteklenir.
+            </p>
+            <span class="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold shadow-sm hover:bg-blue-700 transition">
+              <i data-lucide="folder-open" class="w-4 h-4"></i>
+              Dosya Seç
+            </span>
+          </div>
+
+          <!-- Bekleyen Kuyruk (bağlantı öncesi seçilen dosyalar) -->
+          <div id="pendingQueueWrap" class="hidden mt-4 pt-4 border-t border-slate-200">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <span class="text-xs font-semibold text-slate-600">Gönderime Hazır (<span id="pendingCount">0</span>)</span>
+              <div class="flex items-center gap-2">
+                <button id="clearPendingBtn" type="button" class="text-xs text-slate-500 hover:text-red-600 font-medium">Temizle</button>
+                <button id="sendPendingBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs font-semibold transition">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                  Hepsini Gönder
+                </button>
+              </div>
+            </div>
+            <div id="pendingList" class="space-y-2 max-h-48 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- Transfer Geçmişi / Gelen Dosyalar -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="inbox" class="w-5 h-5 text-slate-700"></i>
+              <span>Aktarılan Dosyalar</span>
+              <span id="transferCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+            </h2>
+            <div class="flex items-center gap-2">
+              <button id="downloadAllBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                Tümünü İndir
+              </button>
+              <button id="clearHistoryBtn" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-red-600 px-2 py-1 rounded-lg hover:bg-slate-100 transition">
+                Listeyi Temizle
+              </button>
+            </div>
+          </div>
+
+          <div id="emptyState" class="py-10 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="files" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-medium text-slate-600">Henüz dosya aktarımı yok</p>
+            <p class="text-xs text-slate-400 mt-1">İki cihazı QR kod ile eşleştirip dosya göndermeye başlayın.</p>
+          </div>
+
+          <div id="transferList" class="space-y-3"></div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Alt Bilgi -->
+  <footer class="border-t border-slate-200 bg-white mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Dosyalar sunucuda saklanmaz; doğrudan cihazlar arasında şifreli aktarılır.</span>
+      <span class="font-medium text-slate-600">AnındaAktar • PWA</span>
+    </div>
+  </footer>
+
+  <!-- Ağ / TURN Ayarları Modalı -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto animate-slide-up">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <i data-lucide="network" class="w-5 h-5 text-blue-600"></i>
+          <h3 class="text-base font-bold text-slate-900">Ağ ve TURN Sunucu Ayarları</h3>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 leading-relaxed">
+          Normal ağlarda ek ayar gerekmez. <strong>Kısıtlamalı okul / MEB ağlarında</strong> doğrudan bağlantı engelleniyorsa, ücretsiz bir <strong>Metered.ca</strong> veya <strong>Cloudflare TURN</strong> (özellikle TCP 443) sunucusunu aşağıya girip kaydedebilirsin.
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="turnUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">TURN Sunucu URL (isteğe bağlı)</label>
+            <input id="turnUrlInput" type="text" placeholder="turns:global.relay.metered.ca:443?transport=tcp" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="turnUserInput" class="block text-xs font-semibold text-slate-700 mb-1">Kullanıcı Adı</label>
+              <input id="turnUserInput" type="text" autocomplete="off" placeholder="username" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label for="turnPassInput" class="block text-xs font-semibold text-slate-700 mb-1">Şifre / Credential</label>
+              <input id="turnPassInput" type="password" autocomplete="off" placeholder="••••••••" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 text-xs text-slate-500 space-y-1">
+          <p class="font-semibold text-slate-700">Nasıl çalışır?</p>
+          <p>• Telefonun normal kamerasıyla QR kodu okut → otomatik bağlanır.</p>
+          <p>• <strong>iPhone / iPad:</strong> Safari → Paylaş → Ana Ekrana Ekle ile uygulama gibi yükleyebilirsin.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button id="resetSettingsBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-red-600 hover:bg-red-50 transition">
+            Varsayılana Dön
+          </button>
+          <button id="saveSettingsBtn" type="button" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition">
+            Kaydet ve Yeniden Bağlan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Görsel Önizleme Modalı -->
+  <div id="previewModal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="relative max-w-4xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl animate-slide-up">
+      <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200">
+        <p id="previewTitle" class="text-sm font-semibold text-slate-800 truncate"></p>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="previewDownloadBtn" href="#" download class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            Orijinal İndir
+          </a>
+          <button id="closePreviewBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div class="bg-slate-100 max-h-[78vh] overflow-auto flex items-center justify-center p-2">
+        <img id="previewImg" src="" alt="Önizleme" class="max-w-full max-h-[74vh] object-contain rounded-lg">
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Bildirim Alanı -->
+  <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-sm"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PEER_PREFIX = 'anindaaktar-v1-';
+      const CHUNK_SIZE = 64 * 1024; // 64 KB — Safari iOS, Android, Pardus uyumlu
+      const MAX_BUFFERED = 4 * 1024 * 1024; // 4 MB backpressure sınırı
+      const TURN_STORAGE_KEY = 'aninda_aktar_turn_cfg';
+
+      const DEFAULT_ICE_SERVERS = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' }
+      ];
+
+      // Uygulama durumu
+      const state = {
+        mode: 'host', // 'host' | 'join'
+        roomCode: '',
+        peer: null,
+        conn: null,
+        connected: false,
+        pendingFiles: [],
+        transfers: {}, // id -> transfer record
+        incoming: {},  // id -> { meta, chunks, receivedBytes, startTime }
+        isSending: false,
+        sendQueue: [],
+        scanner: null,
+        scannerActive: false,
+        deferredInstallPrompt: null,
+        connectTimeoutTimer: null
+      };
+
+      // DOM seçiciler
+      const el = (id) => document.getElementById(id);
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // Güvenli localStorage
+      function loadTurnConfig() {
+        try {
+          const raw = localStorage.getItem(TURN_STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.urls) return parsed;
+        } catch (e) {}
+        return null;
+      }
+
+      function saveTurnConfig(cfg) {
+        try {
+          if (!cfg) localStorage.removeItem(TURN_STORAGE_KEY);
+          else localStorage.setItem(TURN_STORAGE_KEY, JSON.stringify(cfg));
+        } catch (e) {}
+      }
+
+      function getIceServers() {
+        const list = DEFAULT_ICE_SERVERS.slice();
+        const custom = loadTurnConfig();
+        if (custom && custom.urls) {
+          const entry = { urls: custom.urls.trim() };
+          if (custom.username) entry.username = custom.username.trim();
+          if (custom.credential) entry.credential = custom.credential.trim();
+          list.push(entry);
+        }
+        return list;
+      }
+
+      // Bildirim (Toast)
+      function showToast(message, type = 'info') {
+        const container = el('toastContainer');
+        const colors = {
+          info: 'bg-slate-900 text-white',
+          success: 'bg-emerald-600 text-white',
+          warning: 'bg-amber-600 text-white',
+          error: 'bg-red-600 text-white'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto animate-slide-up px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-center ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 3200);
+      }
+
+      // Boyut formatlayıcı
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+        const val = bytes / Math.pow(1024, i);
+        return `${val >= 10 || i === 0 ? val.toFixed(0) : val.toFixed(2)} ${units[i]}`;
+      }
+
+      function generateRoomCode() {
+        return String(Math.floor(100000 + Math.random() * 900000));
+      }
+
+      function getShareUrl(code) {
+        try {
+          const url = new URL(window.location.href);
+          if (url.protocol === 'http:' || url.protocol === 'https:') {
+            url.searchParams.set('oda', code);
+            url.hash = '';
+            return url.toString();
+          }
+        } catch (e) {}
+        return code;
+      }
+
+      function updateStatus(label, level) {
+        const badge = el('statusBadge');
+        const dot = el('statusDot');
+        const text = el('statusText');
+        text.textContent = label;
+        const map = {
+          idle: ['bg-slate-100 text-slate-600 border-slate-200', 'bg-slate-400'],
+          waiting: ['bg-blue-50 text-blue-700 border-blue-200', 'bg-blue-500 pulse-soft'],
+          connected: ['bg-emerald-50 text-emerald-700 border-emerald-200', 'bg-emerald-500'],
+          error: ['bg-red-50 text-red-700 border-red-200', 'bg-red-500']
+        };
+        const [badgeCls, dotCls] = map[level] || map.idle;
+        badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${badgeCls}`;
+        dot.className = `w-2 h-2 rounded-full ${dotCls}`;
+      }
+
+      function renderQRCode(code) {
+        const box = el('qrcode');
+        box.innerHTML = '';
+        const targetText = getShareUrl(code);
+        if (typeof window.QRCode !== 'undefined') {
+          new window.QRCode(box, {
+            text: targetText,
+            width: 220,
+            height: 220,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: window.QRCode.CorrectLevel.M
+          });
+        } else {
+          box.innerHTML = `<div class="p-4 text-xs text-slate-500 text-center">QR oluşturulamadı. Kod: <strong>${code}</strong></div>`;
+        }
+      }
+
+      function switchTab(mode) {
+        state.mode = mode;
+        const isHost = mode === 'host';
+        el('hostPanel').classList.toggle('hidden', !isHost);
+        el('joinPanel').classList.toggle('hidden', isHost);
+
+        el('tabHost').className = isHost
+          ? 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition bg-white text-blue-700 shadow-sm'
+          : 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+        el('tabJoin').className = !isHost
+          ? 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition bg-white text-blue-700 shadow-sm'
+          : 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+
+        if (isHost) stopScanner();
+      }
+
+      // Panoya kopyalama (fallback destekli)
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(successMsg, 'success');
+          }).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast(successMsg, 'success');
+        } catch (e) {
+          showToast('Kopyalanamadı, lütfen elle kopyalayın.', 'warning');
+        }
+      }
+
+      // PeerJS yönetimi
+      function destroyPeer() {
+        if (state.connectTimeoutTimer) {
+          clearTimeout(state.connectTimeoutTimer);
+          state.connectTimeoutTimer = null;
+        }
+        if (state.conn) {
+          try { state.conn.close(); } catch (e) {}
+          state.conn = null;
+        }
+        if (state.peer) {
+          try { state.peer.destroy(); } catch (e) {}
+          state.peer = null;
+        }
+        state.connected = false;
+        el('connectedBar').classList.add('hidden');
+      }
+
+      function initHostPeer(code) {
+        destroyPeer();
+        state.roomCode = code;
+        el('roomCodeDisplay').textContent = code;
+        renderQRCode(code);
+        el('turnTipBanner').classList.add('hidden');
+        updateStatus('Bekleniyor', 'waiting');
+
+        if (typeof window.Peer === 'undefined') {
+          updateStatus('Çevrimdışı Önizleme', 'idle');
+          return;
+        }
+
+        const peer = new window.Peer(PEER_PREFIX + code, {
+          debug: 0,
+          config: { iceServers: getIceServers() }
+        });
+        state.peer = peer;
+
+        peer.on('open', () => {
+          updateStatus('QR Hazır', 'waiting');
+        });
+
+        peer.on('connection', (conn) => {
+          setupConnection(conn);
+        });
+
+        peer.on('error', (err) => {
+          if (err && err.type === 'unavailable-id') {
+            initHostPeer(generateRoomCode());
+            return;
+          }
+          updateStatus('Ağ Hatası', 'error');
+          el('turnTipBanner').classList.remove('hidden');
+        });
+      }
+
+      function joinRoom(targetCode) {
+        const cleanCode = String(targetCode || '').replace(/\D/g, '').slice(0, 6);
+        if (cleanCode.length !== 6) {
+          showToast('Lütfen 6 haneli oda kodunu girin.', 'warning');
+          return;
+        }
+        stopScanner();
+        destroyPeer();
+        updateStatus('Bağlanıyor...', 'waiting');
+        el('turnTipBanner').classList.add('hidden');
+
+        if (typeof window.Peer === 'undefined') {
+          showToast('Canlı bağlantı bu ortamda başlatılamadı.', 'error');
+          updateStatus('Hata', 'error');
+          return;
+        }
+
+        const peer = new window.Peer({
+          debug: 0,
+          config: { iceServers: getIceServers() }
+        });
+        state.peer = peer;
+
+        state.connectTimeoutTimer = setTimeout(() => {
+          if (!state.connected) {
+            updateStatus('Zaman Aşımı', 'error');
+            el('turnTipBanner').classList.remove('hidden');
+            showToast('Bağlantı zaman aşımına uğradı. TURN ayarı gerekebilir.', 'warning');
+          }
+        }, 15000);
+
+        peer.on('open', () => {
+          const conn = peer.connect(PEER_PREFIX + cleanCode, {
+            reliable: true,
+            serialization: 'raw'
+          });
+          setupConnection(conn);
+        });
+
+        peer.on('error', (err) => {
+          if (state.connectTimeoutTimer) clearTimeout(state.connectTimeoutTimer);
+          updateStatus('Bağlanamadı', 'error');
+          el('turnTipBanner').classList.remove('hidden');
+          const msg = err && err.type === 'peer-unavailable'
+            ? 'Bu oda kodu bulunamadı. Diğer cihazda ekranın açık olduğundan emin olun.'
+            : 'Bağlantı kurulamadı. Ağ kısıtlaması olabilir.';
+          showToast(msg, 'error');
+        });
+      }
+
+      function setupConnection(conn) {
+        if (state.conn && state.conn !== conn) {
+          try { state.conn.close(); } catch (e) {}
+        }
+        state.conn = conn;
+
+        conn.on('open', () => {
+          if (state.connectTimeoutTimer) {
+            clearTimeout(state.connectTimeoutTimer);
+            state.connectTimeoutTimer = null;
+          }
+          state.connected = true;
+          updateStatus('Bağlı', 'connected');
+          el('connectedBar').classList.remove('hidden');
+          el('turnTipBanner').classList.add('hidden');
+          el('connectionTypeText').textContent = 'Şifreli P2P bağlantı aktif (orijinal kalite)';
+          inspectConnectionType(conn);
+          showToast('Cihazlar eşleşti! Dosya gönderebilirsin.', 'success');
+          updatePendingUI();
+        });
+
+        conn.on('data', handleIncomingData);
+
+        conn.on('close', () => {
+          state.connected = false;
+          el('connectedBar').classList.add('hidden');
+          updateStatus(state.mode === 'host' ? 'QR Hazır' : 'Bağlantı Koptu', state.mode === 'host' ? 'waiting' : 'idle');
+          showToast('Diğer cihazla bağlantı kesildi.', 'info');
+          updatePendingUI();
+        });
+
+        conn.on('error', () => {
+          showToast('Veri kanalında bir hata oluştu.', 'error');
+        });
+      }
+
+      function inspectConnectionType(conn) {
+        try {
+          const pc = conn.peerConnection;
+          if (!pc || typeof pc.getStats !== 'function') return;
+          setTimeout(() => {
+            pc.getStats().then((stats) => {
+              stats.forEach((report) => {
+                if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+                  const local = stats.get(report.localCandidateId);
+                  if (local && local.candidateType === 'relay') {
+                    el('connectionTypeText').textContent = 'TURN Relay ile bağlı (kısıtlı ağ aşıldı)';
+                  } else if (local && local.candidateType) {
+                    el('connectionTypeText').textContent = 'Doğrudan P2P bağlı (en hızlı mod)';
+                  }
+                }
+              });
+            }).catch(() => {});
+          }, 1200);
+        } catch (e) {}
+      }
+
+      // Dosya Gönderimi (Parça parça ham ArrayBuffer — sıfır sıkıştırma)
+      function enqueueFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+
+        if (!state.connected) {
+          files.forEach((f) => state.pendingFiles.push(f));
+          updatePendingUI();
+          showToast(`${files.length} dosya kuyruğa eklendi. Bağlanınca gönderebilirsin.`, 'info');
+          return;
+        }
+
+        files.forEach((f) => state.sendQueue.push(f));
+        processSendQueue();
+      }
+
+      function updatePendingUI() {
+        const wrap = el('pendingQueueWrap');
+        const list = el('pendingList');
+        const count = el('pendingCount');
+        const sendBtn = el('sendPendingBtn');
+
+        count.textContent = String(state.pendingFiles.length);
+        wrap.classList.toggle('hidden', state.pendingFiles.length === 0);
+        sendBtn.disabled = !state.connected;
+
+        list.innerHTML = '';
+        state.pendingFiles.forEach((file, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="file" class="w-4 h-4 text-slate-400 shrink-0"></i>
+              <span class="truncate font-medium text-slate-700">${escapeHtml(file.name)}</span>
+              <span class="text-slate-400 shrink-0">${formatBytes(file.size)}</span>
+            </div>
+            <button type="button" data-idx="${idx}" class="remove-pending p-1 text-slate-400 hover:text-red-500">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          `;
+          list.appendChild(row);
+        });
+        list.querySelectorAll('.remove-pending').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-idx'));
+            state.pendingFiles.splice(idx, 1);
+            updatePendingUI();
+          });
+        });
+        refreshIcons();
+      }
+
+      async function processSendQueue() {
+        if (state.isSending || !state.connected || !state.conn) return;
+        if (!state.sendQueue.length) return;
+
+        state.isSending = true;
+        const file = state.sendQueue.shift();
+        const fileId = 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+
+        const record = {
+          id: fileId,
+          direction: 'sent',
+          name: file.name,
+          size: file.size,
+          mime: file.type || 'application/octet-stream',
+          progress: 0,
+          transferred: 0,
+          status: 'sending',
+          speedText: '',
+          url: null
+        };
+        state.transfers[fileId] = record;
+        renderTransfers();
+
+        try {
+          // 1. Metadata mesajı
+          state.conn.send(JSON.stringify({
+            type: 'meta',
+            id: fileId,
+            name: file.name,
+            size: file.size,
+            mime: file.type || 'application/octet-stream',
+            totalChunks
+          }));
+
+          // 2. Ham ikili parçalar (orijinal byte'lar)
+          let offset = 0;
+          const startTime = Date.now();
+          let lastUiTick = 0;
+
+          while (offset < file.size || (file.size === 0 && offset === 0)) {
+            if (!state.connected || !state.conn) throw new Error('Bağlantı kesildi');
+
+            // Backpressure kontrolü
+            const dc = state.conn.dataChannel;
+            if (dc && dc.bufferedAmount > MAX_BUFFERED) {
+              await new Promise((res) => setTimeout(res, 25));
+              continue;
+            }
+
+            const slice = file.slice(offset, offset + CHUNK_SIZE);
+            const buffer = await slice.arrayBuffer();
+            state.conn.send(buffer);
+            offset += buffer.byteLength;
+
+            const now = Date.now();
+            if (now - lastUiTick > 100 || offset >= file.size) {
+              lastUiTick = now;
+              const elapsed = Math.max(0.05, (now - startTime) / 1000);
+              const speed = offset / elapsed;
+              record.transferred = offset;
+              record.progress = file.size > 0 ? Math.min(100, Math.round((offset / file.size) * 100)) : 100;
+              record.speedText = `${formatBytes(speed)}/sn`;
+              updateTransferCard(fileId);
+            }
+
+            if (file.size === 0) break;
+          }
+
+          // 3. Bitiş sinyali
+          state.conn.send(JSON.stringify({ type: 'end', id: fileId }));
+          record.status = 'done';
+          record.progress = 100;
+          record.transferred = file.size;
+          updateTransferCard(fileId);
+          showToast(`${file.name} gönderildi.`, 'success');
+        } catch (err) {
+          record.status = 'error';
+          updateTransferCard(fileId);
+          showToast(`Gönderim hatası: ${file.name}`, 'error');
+        } finally {
+          state.isSending = false;
+          if (state.sendQueue.length > 0 && state.connected) {
+            processSendQueue();
+          }
+        }
+      }
+
+      // Dosya Alımı
+      function handleIncomingData(data) {
+        if (typeof data === 'string') {
+          let msg;
+          try { msg = JSON.parse(data); } catch (e) { return; }
+
+          if (msg.type === 'meta') {
+            state.incoming[msg.id] = {
+              meta: msg,
+              chunks: [],
+              receivedBytes: 0,
+              startTime: Date.now(),
+              lastUiTick: 0
+            };
+            state.activeIncomingId = msg.id;
+            state.transfers[msg.id] = {
+              id: msg.id,
+              direction: 'received',
+              name: msg.name,
+              size: msg.size,
+              mime: msg.mime || 'application/octet-stream',
+              progress: 0,
+              transferred: 0,
+              status: 'receiving',
+              speedText: '',
+              url: null
+            };
+            renderTransfers();
+          } else if (msg.type === 'end') {
+            const inc = state.incoming[msg.id];
+            if (!inc) return;
+            const blob = new Blob(inc.chunks, { type: inc.meta.mime || 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const rec = state.transfers[msg.id];
+            if (rec) {
+              rec.status = 'done';
+              rec.progress = 100;
+              rec.transferred = inc.meta.size;
+              rec.url = url;
+            }
+            delete state.incoming[msg.id];
+            if (state.activeIncomingId === msg.id) state.activeIncomingId = null;
+            renderTransfers();
+            showToast(`${inc.meta.name} alındı (orijinal kalite)!`, 'success');
+          }
+          return;
+        }
+
+        // Ham binary chunk geldiğinde
+        const activeId = state.activeIncomingId;
+        if (!activeId || !state.incoming[activeId]) return;
+        const inc = state.incoming[activeId];
+        const byteLen = data.byteLength || data.size || 0;
+        inc.chunks.push(data);
+        inc.receivedBytes += byteLen;
+
+        const now = Date.now();
+        if (now - inc.lastUiTick > 100 || inc.receivedBytes >= inc.meta.size) {
+          inc.lastUiTick = now;
+          const elapsed = Math.max(0.05, (now - inc.startTime) / 1000);
+          const speed = inc.receivedBytes / elapsed;
+          const rec = state.transfers[activeId];
+          if (rec) {
+            rec.transferred = inc.receivedBytes;
+            rec.progress = inc.meta.size > 0 ? Math.min(100, Math.round((inc.receivedBytes / inc.meta.size) * 100)) : 100;
+            rec.speedText = `${formatBytes(speed)}/sn`;
+            updateTransferCard(activeId);
+          }
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function isImageMime(mime, name) {
+        if (mime && mime.startsWith('image/')) return true;
+        return /\.(png|jpe?g|webp|gif|bmp|heic)$/i.test(name || '');
+      }
+
+      function getFileIcon(mime, name) {
+        if (isImageMime(mime, name)) return 'image';
+        if ((mime && mime.startsWith('video/')) || /\.(mp4|mov|mkv|avi|webm)$/i.test(name || '')) return 'video';
+        if ((mime && mime.startsWith('audio/')) || /\.(mp3|wav|m4a|ogg)$/i.test(name || '')) return 'music';
+        if (/\.pdf$/i.test(name || '')) return 'file-text';
+        if (/\.(zip|rar|7z|tar|gz)$/i.test(name || '')) return 'file-archive';
+        if (/\.(pptx?|odp)$/i.test(name || '')) return 'presentation';
+        return 'file';
+      }
+
+      function updateTransferCard(id) {
+        const rec = state.transfers[id];
+        if (!rec) return;
+        const bar = document.getElementById(`bar-${id}`);
+        const meta = document.getElementById(`meta-${id}`);
+        if (bar) bar.style.width = `${rec.progress}%`;
+        if (meta) {
+          const statusLabel = rec.status === 'done'
+            ? (rec.direction === 'sent' ? 'Gönderildi' : 'Tamamlandı')
+            : rec.status === 'error'
+              ? 'Hata'
+              : `${rec.progress}% • ${formatBytes(rec.transferred)} / ${formatBytes(rec.size)}${rec.speedText ? ' • ' + rec.speedText : ''}`;
+          meta.textContent = statusLabel;
+        }
+      }
+
+      function renderTransfers() {
+        const list = el('transferList');
+        const items = Object.values(state.transfers).reverse();
+        const receivedDone = items.filter((t) => t.direction === 'received' && t.status === 'done' && t.url);
+
+        el('transferCountBadge').textContent = String(items.length);
+        el('emptyState').classList.toggle('hidden', items.length > 0);
+        el('clearHistoryBtn').classList.toggle('hidden', items.length === 0);
+        el('downloadAllBtn').classList.toggle('hidden', receivedDone.length < 2);
+
+        list.innerHTML = '';
+        items.forEach((rec) => {
+          const isImg = rec.url && isImageMime(rec.mime, rec.name);
+          const iconName = getFileIcon(rec.mime, rec.name);
+          const dirBadge = rec.direction === 'sent'
+            ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">Gönderilen</span>'
+            : '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Alınan</span>';
+          const statusLabel = rec.status === 'done'
+            ? (rec.direction === 'sent' ? 'Gönderildi' : 'Tamamlandı')
+            : rec.status === 'error'
+              ? 'Hata'
+              : `${rec.progress}% • ${formatBytes(rec.transferred)} / ${formatBytes(rec.size)}${rec.speedText ? ' • ' + rec.speedText : ''}`;
+          const barColor = rec.status === 'error' ? 'bg-red-500' : rec.status === 'done' ? 'bg-emerald-500' : 'bg-blue-600';
+
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col gap-2.5 animate-slide-up';
+          card.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              ${isImg
+                ? `<button type="button" data-preview="${rec.id}" class="preview-btn w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0 bg-white">
+                     <img src="${rec.url}" alt="${escapeHtml(rec.name)}" class="w-full h-full object-cover">
+                   </button>`
+                : `<div class="w-12 h-12 rounded-xl bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                     <i data-lucide="${iconName}" class="w-5 h-5"></i>
+                   </div>`
+              }
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <p class="text-sm font-semibold text-slate-900 truncate max-w-full">${escapeHtml(rec.name)}</p>
+                  ${dirBadge}
+                </div>
+                <p id="meta-${rec.id}" class="text-xs text-slate-500 mt-0.5">${statusLabel}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${rec.url && rec.status === 'done'
+                  ? `<a href="${rec.url}" download="${escapeHtml(rec.name)}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                       <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                       <span>İndir</span>
+                     </a>`
+                  : ''
+                }
+              </div>
+            </div>
+            ${rec.status !== 'done'
+              ? `<div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                   <div id="bar-${rec.id}" class="h-full ${barColor} transition-all duration-150" style="width:${rec.progress}%"></div>
+                 </div>`
+              : ''
+            }
+          `;
+          list.appendChild(card);
+        });
+
+        list.querySelectorAll('.preview-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-preview');
+            const rec = state.transfers[id];
+            if (!rec || !rec.url) return;
+            el('previewTitle').textContent = rec.name;
+            el('previewImg').src = rec.url;
+            el('previewDownloadBtn').href = rec.url;
+            el('previewDownloadBtn').setAttribute('download', rec.name);
+            el('previewModal').classList.remove('hidden');
+          });
+        });
+
+        refreshIcons();
+      }
+
+      // Kamera ile QR Tarayıcı
+      function stopScanner() {
+        if (state.scanner && state.scannerActive) {
+          state.scanner.stop().then(() => {
+            state.scannerActive = false;
+            el('qrReaderWrap').classList.add('hidden');
+            el('toggleScannerText').textContent = 'Kamerayla QR Tara';
+          }).catch(() => {
+            state.scannerActive = false;
+            el('qrReaderWrap').classList.add('hidden');
+            el('toggleScannerText').textContent = 'Kamerayla QR Tara';
+          });
+        } else {
+          el('qrReaderWrap').classList.add('hidden');
+          el('toggleScannerText').textContent = 'Kamerayla QR Tara';
+        }
+      }
+
+      function toggleScanner() {
+        if (state.scannerActive) {
+          stopScanner();
+          return;
+        }
+        if (typeof window.Html5Qrcode === 'undefined') {
+          showToast('QR tarayıcı kütüphanesi yüklenemedi.', 'warning');
+          return;
+        }
+        el('qrReaderWrap').classList.remove('hidden');
+        el('toggleScannerText').textContent = 'Kamerayı Kapat';
+        state.scanner = new window.Html5Qrcode('qrReader');
+        state.scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            let code = '';
+            try {
+              const u = new URL(decodedText);
+              code = u.searchParams.get('oda') || '';
+            } catch (e) {
+              code = decodedText.replace(/\D/g, '').slice(0, 6);
+            }
+            if (code && code.length === 6) {
+              el('joinCodeInput').value = code;
+              stopScanner();
+              joinRoom(code);
+            }
+          },
+          () => {}
+        ).then(() => {
+          state.scannerActive = true;
+        }).catch(() => {
+          state.scannerActive = false;
+          el('qrReaderWrap').classList.add('hidden');
+          el('toggleScannerText').textContent = 'Kamerayla QR Tara';
+          showToast('Kamera izni verilmedi veya bu cihazda kamera bulunamadı.', 'warning');
+        });
+      }
+
+      // Olay dinleyicileri
+      function bindEvents() {
+        el('tabHost').addEventListener('click', () => {
+          switchTab('host');
+          if (!state.connected && !state.peer) initHostPeer(state.roomCode || generateRoomCode());
+        });
+        el('tabJoin').addEventListener('click', () => switchTab('join'));
+
+        el('refreshRoomBtn').addEventListener('click', () => {
+          initHostPeer(generateRoomCode());
+          showToast('Yeni oda kodu oluşturuldu.', 'info');
+        });
+
+        el('copyLinkBtn').addEventListener('click', () => {
+          copyText(getShareUrl(state.roomCode), 'Bağlantı linki kopyalandı.');
+        });
+
+        el('copyCodeBtn').addEventListener('click', () => {
+          copyText(state.roomCode, 'Oda kodu kopyalandı.');
+        });
+
+        el('joinForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          joinRoom(el('joinCodeInput').value);
+        });
+
+        el('toggleScannerBtn').addEventListener('click', toggleScanner);
+
+        el('disconnectBtn').addEventListener('click', () => {
+          initHostPeer(generateRoomCode());
+          switchTab('host');
+          showToast('Bağlantı kapatıldı.', 'info');
+        });
+
+        // Dosya seçimi & sürükle-bırak
+        const dropZone = el('dropZone');
+        const fileInput = el('fileInput');
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInput.click();
+          }
+        });
+        fileInput.addEventListener('change', () => {
+          if (fileInput.files.length) enqueueFiles(fileInput.files);
+          fileInput.value = '';
+        });
+        ['dragenter', 'dragover'].forEach((evt) => {
+          dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drop-active');
+          });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+          dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drop-active');
+          });
+        });
+        dropZone.addEventListener('drop', (e) => {
+          if (e.dataTransfer && e.dataTransfer.files.length) {
+            enqueueFiles(e.dataTransfer.files);
+          }
+        });
+
+        el('clearPendingBtn').addEventListener('click', () => {
+          state.pendingFiles = [];
+          updatePendingUI();
+        });
+        el('sendPendingBtn').addEventListener('click', () => {
+          if (!state.connected) {
+            showToast('Önce iki cihazı QR kod ile eşleştirin.', 'warning');
+            return;
+          }
+          const toSend = state.pendingFiles.splice(0);
+          updatePendingUI();
+          enqueueFiles(toSend);
+        });
+
+        el('downloadAllBtn').addEventListener('click', () => {
+          const items = Object.values(state.transfers).filter((t) => t.direction === 'received' && t.status === 'done' && t.url);
+          items.forEach((rec, i) => {
+            setTimeout(() => {
+              const a = document.createElement('a');
+              a.href = rec.url;
+              a.download = rec.name;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+            }, i * 250);
+          });
+        });
+
+        el('clearHistoryBtn').addEventListener('click', () => {
+          Object.values(state.transfers).forEach((t) => {
+            if (t.url) try { URL.revokeObjectURL(t.url); } catch (e) {}
+          });
+          state.transfers = {};
+          renderTransfers();
+        });
+
+        // Ayarlar modalı
+        el('settingsBtn').addEventListener('click', () => {
+          const cfg = loadTurnConfig();
+          el('turnUrlInput').value = cfg ? (cfg.urls || '') : '';
+          el('turnUserInput').value = cfg ? (cfg.username || '') : '';
+          el('turnPassInput').value = cfg ? (cfg.credential || '') : '';
+          el('settingsModal').classList.remove('hidden');
+        });
+        el('closeSettingsBtn').addEventListener('click', () => el('settingsModal').classList.add('hidden'));
+        el('settingsModal').addEventListener('click', (e) => {
+          if (e.target === el('settingsModal')) el('settingsModal').classList.add('hidden');
+        });
+
+        el('saveSettingsBtn').addEventListener('click', () => {
+          const urls = el('turnUrlInput').value.trim();
+          const username = el('turnUserInput').value.trim();
+          const credential = el('turnPassInput').value.trim();
+          if (urls) {
+            saveTurnConfig({ urls, username, credential });
+            showToast('TURN ayarları kaydedildi. Yeniden bağlanılıyor...', 'success');
+          } else {
+            saveTurnConfig(null);
+            showToast('Varsayılan STUN ayarlarına dönüldü.', 'info');
+          }
+          el('settingsModal').classList.add('hidden');
+          if (state.mode === 'host') initHostPeer(state.roomCode || generateRoomCode());
+        });
+
+        el('resetSettingsBtn').addEventListener('click', () => {
+          el('turnUrlInput').value = '';
+          el('turnUserInput').value = '';
+          el('turnPassInput').value = '';
+          saveTurnConfig(null);
+          showToast('Ayarlar sıfırlandı.', 'info');
+        });
+
+        // Önizleme modalı
+        el('closePreviewBtn').addEventListener('click', () => el('previewModal').classList.add('hidden'));
+        el('previewModal').addEventListener('click', (e) => {
+          if (e.target === el('previewModal')) el('previewModal').classList.add('hidden');
+        });
+
+        // PWA Yükleme istemi
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          state.deferredInstallPrompt = e;
+          el('installBtn').classList.remove('hidden');
+          el('installBtn').classList.add('inline-flex');
+        });
+        el('installBtn').addEventListener('click', async () => {
+          if (!state.deferredInstallPrompt) return;
+          state.deferredInstallPrompt.prompt();
+          await state.deferredInstallPrompt.userChoice;
+          state.deferredInstallPrompt = null;
+          el('installBtn').classList.add('hidden');
+        });
+      }
+
+      // Service Worker kaydı (yalnızca http/https ortamında)
+      function registerSW() {
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      }
+
+      // Başlatma
+      function init() {
+        bindEvents();
+        refreshIcons();
+        registerSW();
+
+        // URL'de ?oda=XXXXXX varsa otomatik katıl
+        let autoJoinCode = '';
+        try {
+          const params = new URLSearchParams(window.location.search);
+          autoJoinCode = (params.get('oda') || '').replace(/\D/g, '').slice(0, 6);
+        } catch (e) {}
+
+        if (autoJoinCode && autoJoinCode.length === 6) {
+          switchTab('join');
+          el('joinCodeInput').value = autoJoinCode;
+          joinRoom(autoJoinCode);
+        } else {
+          initHostPeer(generateRoomCode());
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

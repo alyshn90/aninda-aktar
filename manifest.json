@@ -1,0 +1,19 @@
+{
+  "name": "AnındaAktar - Orijinal Kalite Dosya Transferi",
+  "short_name": "AnındaAktar",
+  "description": "QR kod ile eşleşen, sıkıştırmasız ve her cihazda çalışan dosya transfer uygulaması.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
